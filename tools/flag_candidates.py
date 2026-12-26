@@ -90,6 +90,7 @@ def build_queue(
     split: str = "test",
     use_attach_waw: bool = False,
     min_models_disagree: int = 2,
+    include_all: bool = False,
     seed: int = 42,
 ) -> dict:
     audio_map = load_audio_map(dataset, dataset_dir, split=split)
@@ -138,10 +139,10 @@ def build_queue(
         n_disagree_strict = sum(1 for h_s in norm_hyps_strict if h_s != ref_strict)
         n_disagree_tol = sum(1 for h_t in norm_hyps_tol if h_t != ref_tol)
 
-        if n_disagree_strict == 0:
+        if n_disagree_strict == 0 and not include_all:
             skipped_clean += 1
             continue
-        if n_disagree_tol == 0:
+        if n_disagree_tol == 0 and not include_all:
             skipped_doublet_only += 1
             continue
 
@@ -175,7 +176,9 @@ def build_queue(
             priority += 15.0 * n_disagree_tol + 20.0 * mean_wer
 
         if not reasons:
-            continue
+            if not include_all:
+                continue
+            reasons.append("exhaustive_audit")
 
         # Deduplicate and blindly shuffle candidate hypotheses (no model names!)
         seen_norm = {ref_strict}
@@ -218,6 +221,11 @@ def main() -> None:
     parser.add_argument("--predictions", type=Path, nargs="+", required=True)
     parser.add_argument("--attach-waw", action="store_true", help="Apply attach_waw before comparing (recommended for Perle)")
     parser.add_argument("--min-models-disagree", type=int, default=2)
+    parser.add_argument(
+        "--include-all",
+        action="store_true",
+        help="Include every clip (even exact matches) for exhaustive 100%% full-corpus auditing",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -229,6 +237,7 @@ def main() -> None:
         split=args.split,
         use_attach_waw=args.attach_waw,
         min_models_disagree=args.min_models_disagree,
+        include_all=args.include_all,
         seed=args.seed,
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
