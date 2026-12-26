@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scorer.normalize_egy_tolerant import EGYPTIAN_DOUBLETS
+from scorer.normalize_egy_tolerant import load_egyptian_doublets
 
 PATCH_FIELDS = ["utt_id", "original_ref", "verified_ref", "issue_type", "notes"]
 
@@ -160,7 +160,9 @@ function normWord(w) {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, "")
     .trim();
-  return STATE.doublets[s] || s;
+  if (STATE.doublets[s]) return STATE.doublets[s];
+  if (s.startsWith("و") && STATE.doublets[s.slice(1)]) return "و" + STATE.doublets[s.slice(1)];
+  return s;
 }
 
 function highlightDiff(orig, cand) {
@@ -388,7 +390,7 @@ def make_handler(queue: dict, patch_path: Path):
                 return
 
             if parsed.path == "/api/state":
-                self._send_json({"queue": queue, "patches": patches, "doublets": EGYPTIAN_DOUBLETS})
+                self._send_json({"queue": queue, "patches": patches, "doublets": load_egyptian_doublets()})
                 return
 
             if parsed.path.startswith("/audio/"):
