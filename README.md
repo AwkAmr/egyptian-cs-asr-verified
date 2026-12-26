@@ -2,8 +2,8 @@
 
 Human-verified, audio-checked annotation patches and a transparent three-layer evaluation suite for Egyptian Arabic-English code-switching automatic speech recognition (ASR) benchmarks:
 
-- **`Perle-Verified`** (`patches/perle_egy_verified.csv`): Verified reference patch for the Egyptian Arabic-English split of `Perle-ai/ASR_Code_Switch` (300 clips).
-- **`ArzEn-Verified`** (`patches/arzen_test_verified.csv`): Verified reference patch for the `ArzEn` Speech Corpus test split (1,470 clips).
+- **`Perle-Verified`** (`patches/perle_egy_verified.csv`, **Complete**): Verified reference patch for the Egyptian Arabic-English split of `Perle-ai/ASR_Code_Switch` (300 clips; 118 audited rows, 77 verified fixes).
+- **`ArzEn-Verified`** (`patches/arzen_test_verified.csv`, **Work in Progress - currently on hold**): Verified reference patch for the `ArzEn` Speech Corpus test split (1,470 clips; audit unfinished and not yet published).
 
 > **No audio is re-hosted here.** This repository distributes lightweight UTF-8 annotation patches, guidelines, and evaluation scripts that join onto your own official download of ArzEn and Perle.
 
