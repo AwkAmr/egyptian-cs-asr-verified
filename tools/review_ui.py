@@ -15,9 +15,16 @@ import argparse
 import csv
 import json
 import mimetypes
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scorer.normalize_egy_tolerant import EGYPTIAN_DOUBLETS
 
 PATCH_FIELDS = ["utt_id", "original_ref", "verified_ref", "issue_type", "notes"]
 
@@ -141,15 +148,28 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </div>
 
 <script>
-let STATE = { queue: null, patches: {}, filtered: [], pos: 0, issueType: "verified_ok" };
+let STATE = { queue: null, patches: {}, doublets: {}, filtered: [], pos: 0, issueType: "verified_ok" };
 
 function esc(s) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+function normWord(w) {
+  let s = w.normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .trim();
+  return STATE.doublets[s] || s;
+}
+
 function highlightDiff(orig, cand) {
-  const oSet = new Set(orig.split(/\s+/));
-  return cand.split(/\s+/).map(w => oSet.has(w) ? esc(w) : `<span class="diff-ins">${esc(w)}</span>`).join(" ");
+  const oSet = new Set(orig.split(/\s+/).map(normWord).filter(Boolean));
+  return cand.split(/\s+/).map(w => {
+    const nw = normWord(w);
+    return (!nw || oSet.has(nw)) ? esc(w) : `<span class="diff-ins">${esc(w)}</span>`;
+  }).join(" ");
 }
 
 function isHighSignal(it) {
@@ -317,6 +337,7 @@ async function init() {
   const data = await resp.json();
   STATE.queue = data.queue;
   STATE.patches = data.patches;
+  STATE.doublets = data.doublets || {};
   rebuildFilter();
   render();
 }
@@ -374,7 +395,7 @@ def make_handler(queue: dict, patch_path: Path):
                 return
 
             if parsed.path == "/api/state":
-                self._send_json({"queue": queue, "patches": patches})
+                self._send_json({"queue": queue, "patches": patches, "doublets": EGYPTIAN_DOUBLETS})
                 return
 
             if parsed.path.startswith("/audio/"):
