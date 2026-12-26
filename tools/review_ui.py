@@ -155,12 +155,15 @@ function esc(s) {
 
 function splitTokens(s) {
   return s.normalize("NFKC")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ـ/g, "")
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
     .toLowerCase()
+    .replace(/['’‘`]/g, "")
+    .replace(/\p{Mn}/gu, "")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/([\u0600-\u06FF])([a-z0-9])/g, "$1 $2")
-    .replace(/([a-z0-9])([\u0600-\u06FF])/g, "$1 $2")
+    .replace(/([\u0621-\u064A])([a-z])/g, "$1 $2")
+    .replace(/([a-z])([\u0621-\u064A])/g, "$1 $2")
     .split(/\s+/)
     .filter(Boolean);
 }

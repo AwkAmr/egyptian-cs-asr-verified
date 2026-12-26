@@ -1,44 +1,34 @@
 """Frozen strict normalizer for Egyptian Arabic-English code-switching ASR.
 
-Matches csasr.normalize exactly:
+Applies standard Arabic-English code-switching normalization:
 - Normalizes alif/hamza (أ إ آ ٱ -> ا), ya (ى -> ي), taa marbuta (ة -> ه)
-- Strips Arabic diacritics (tashkeel), tatweel (ـ), and punctuation
+- Converts Eastern Arabic and Persian digits (٠-٩, ۰-۹) to ASCII 0-9
+- Removes apostrophes, tatweel (ـ), Arabic diacritics (Mn), and punctuation
 - Lowercases Latin text
 - Splits Arabic prefixes/suffixes attached directly to Latin words (الproject -> ال project)
 """
 import re
 import unicodedata
 
-_DIACRITICS = re.compile(r"[\u064B-\u065F\u0670\u0640]")
-_PUNCT = re.compile(r"[^\w\s]", re.UNICODE)
-_AR_EN_BOUNDARY = re.compile(r"([\u0600-\u06FF])([A-Za-z0-9])|([A-Za-z0-9])([\u0600-\u06FF])")
+_LETTERS = str.maketrans(
+    {"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ـ": None}
+)
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+_APOSTROPHES = re.compile(r"['’‘`]")
+_ARABIC = "\u0621-\u064a"
+_SCRIPT_SWITCH = re.compile(rf"(?<=[{_ARABIC}])(?=[a-z])|(?<=[a-z])(?=[{_ARABIC}])")
 _ATTACH_WAW = re.compile(r"(?:^|\s)و\s+(?=[\u0600-\u06FF])")
-
-_AR_MAP = str.maketrans({
-    "أ": "ا",
-    "إ": "ا",
-    "آ": "ا",
-    "ٱ": "ا",
-    "ى": "ي",
-    "ة": "ه",
-    "ؤ": "و",
-    "ئ": "ي",
-})
 
 
 def normalize_strict(text: str) -> str:
     """Layer 2 frozen official normalizer (applied identically to ref and hyp)."""
     if not text:
         return ""
-    text = unicodedata.normalize("NFKC", str(text))
-    text = _DIACRITICS.sub("", text)
-    text = text.translate(_AR_MAP)
-    text = text.lower()
-    text = _PUNCT.sub(" ", text)
-    text = _AR_EN_BOUNDARY.sub(
-        lambda m: f"{m.group(1)} {m.group(2)}" if m.group(1) else f"{m.group(3)} {m.group(4)}",
-        text,
-    )
+    text = unicodedata.normalize("NFKC", str(text)).translate(_LETTERS).translate(_DIGITS).lower()
+    text = _APOSTROPHES.sub("", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = "".join(c if c.isalnum() else " " for c in text)
+    text = _SCRIPT_SWITCH.sub(" ", text)
     return " ".join(text.split())
 
 
