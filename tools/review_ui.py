@@ -172,12 +172,36 @@ function splitArEn(s) {
 }
 
 function highlightDiff(orig, cand) {
-  const oSet = new Set(splitArEn(orig).split(/\s+/).map(normWord).filter(Boolean));
-  return cand.split(/\s+/).map(w => {
+  const oToks = splitArEn(orig).split(/\s+/).map(normWord).filter(Boolean);
+  const rawWords = cand.split(/\s+/).filter(Boolean);
+  // Build flat normalized candidate tokens with back-pointer to rawWords index
+  const cToks = [];
+  const cWordIdx = [];
+  rawWords.forEach((w, idx) => {
     const parts = splitArEn(w).split(/\s+/).map(normWord).filter(Boolean);
-    const allMatch = parts.length > 0 && parts.every(p => oSet.has(p));
-    return (parts.length === 0 || allMatch) ? esc(w) : `<span class="diff-ins">${esc(w)}</span>`;
-  }).join(" ");
+    if (!parts.length) { cToks.push(""); cWordIdx.push(idx); }
+    else parts.forEach(p => { cToks.push(p); cWordIdx.push(idx); });
+  });
+  // Exact LCS alignment between oToks and cToks
+  const m = oToks.length, n = cToks.length;
+  const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = (oToks[i] === cToks[j]) ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const matchedTok = new Array(n).fill(false);
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (oToks[i] === cToks[j]) { matchedTok[j] = true; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  const wordDiff = new Array(rawWords.length).fill(false);
+  for (let k = 0; k < n; k++) {
+    if (cToks[k] && !matchedTok[k]) wordDiff[cWordIdx[k]] = true;
+  }
+  return rawWords.map((w, idx) => wordDiff[idx] ? `<span class="diff-ins">${esc(w)}</span>` : esc(w)).join(" ");
 }
 
 function isHighSignal(it) {
