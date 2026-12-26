@@ -34,6 +34,11 @@ def normalize_egy_tolerant(text: str) -> str:
         return ""
     out_tokens: list[str] = []
     for tok in norm.split():
-        mapped = EGYPTIAN_DOUBLETS.get(tok, tok)
+        if tok in EGYPTIAN_DOUBLETS:
+            mapped = EGYPTIAN_DOUBLETS[tok]
+        elif tok.startswith("و") and tok[1:] in EGYPTIAN_DOUBLETS:
+            mapped = "و" + EGYPTIAN_DOUBLETS[tok[1:]]
+        else:
+            mapped = tok
         out_tokens.extend(mapped.split())
     return " ".join(out_tokens)

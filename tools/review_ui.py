@@ -15,9 +15,16 @@ import argparse
 import csv
 import json
 import mimetypes
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scorer.normalize_egy_tolerant import load_egyptian_doublets
 
 PATCH_FIELDS = ["utt_id", "original_ref", "verified_ref", "issue_type", "notes"]
 
@@ -56,9 +63,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   }
   .cand {
-    cursor: pointer; transition: border-color 0.15s, background 0.15s; margin-bottom: 8px;
+    margin-bottom: 8px;
   }
-  .cand:hover { border-color: var(--accent); background: #141d29; }
   .cand-hdr { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; direction: ltr; }
   .diff-ins { background: rgba(63, 185, 80, 0.22); color: #9be9a8; border-radius: 4px; padding: 0 3px; }
   textarea {
@@ -112,7 +118,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div class="label">Original Reference (Official)</div>
     <div class="rtl-box" id="orig-ref"></div>
 
-    <div class="label" style="margin-top:14px;">Blind Model Candidates (shuffled, unlabeled - click to load into editor)</div>
+    <div class="label" style="margin-top:14px;">Blind Model Candidates (shuffled, unlabeled - reference only, edit minimally below)</div>
     <div id="cand-list"></div>
 
     <div class="label" style="margin-top:14px;">Verified Transcript (Editable)</div>
@@ -141,15 +147,60 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </div>
 
 <script>
-let STATE = { queue: null, patches: {}, filtered: [], pos: 0, issueType: "verified_ok" };
+let STATE = { queue: null, patches: {}, doublets: {}, filtered: [], pos: 0, issueType: "verified_ok" };
 
 function esc(s) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+function splitTokens(s) {
+  return s.normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/([\u0600-\u06FF])([a-z0-9])/g, "$1 $2")
+    .replace(/([a-z0-9])([\u0600-\u06FF])/g, "$1 $2")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function expandDoublet(tok) {
+  if (STATE.doublets[tok]) return STATE.doublets[tok].split(/\s+/);
+  if (tok.startsWith("و") && STATE.doublets[tok.slice(1)]) return ("و" + STATE.doublets[tok.slice(1)]).split(/\s+/);
+  return [tok];
+}
+
 function highlightDiff(orig, cand) {
-  const oSet = new Set(orig.split(/\s+/));
-  return cand.split(/\s+/).map(w => oSet.has(w) ? esc(w) : `<span class="diff-ins">${esc(w)}</span>`).join(" ");
+  const oToks = splitTokens(orig).flatMap(expandDoublet);
+  const rawWords = cand.split(/\s+/).filter(Boolean);
+  const cToks = [];
+  const cWordIdx = [];
+  rawWords.forEach((w, idx) => {
+    const parts = splitTokens(w).flatMap(expandDoublet);
+    if (!parts.length) { cToks.push(""); cWordIdx.push(idx); }
+    else parts.forEach(p => { cToks.push(p); cWordIdx.push(idx); });
+  });
+  // Exact LCS alignment between oToks and cToks
+  const m = oToks.length, n = cToks.length;
+  const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = (oToks[i] === cToks[j]) ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const matchedTok = new Array(n).fill(false);
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (oToks[i] === cToks[j]) { matchedTok[j] = true; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  const wordDiff = new Array(rawWords.length).fill(false);
+  for (let k = 0; k < n; k++) {
+    if (cToks[k] && !matchedTok[k]) wordDiff[cWordIdx[k]] = true;
+  }
+  return rawWords.map((w, idx) => wordDiff[idx] ? `<span class="diff-ins">${esc(w)}</span>` : esc(w)).join(" ");
 }
 
 function isHighSignal(it) {
@@ -242,14 +293,7 @@ function render() {
   it.candidates.forEach((c, idx) => {
     const box = document.createElement("div");
     box.className = "rtl-box cand";
-    box.innerHTML = `<div class="cand-hdr"><span>Option ${letters[idx] || idx + 1}</span><span>Click to copy into editor</span></div><div>${highlightDiff(it.original_ref, c)}</div>`;
-    box.onclick = () => {
-      verBox.value = c;
-      if (STATE.issueType === "verified_ok") {
-        setIssueType(it.reasons.includes("en_translit") ? "en_translit" : "typo");
-      }
-      verBox.focus();
-    };
+    box.innerHTML = `<div class="cand-hdr"><span>Option ${letters[idx] || idx + 1}</span></div><div>${highlightDiff(it.original_ref, c)}</div>`;
     candDiv.appendChild(box);
   });
 }
@@ -317,6 +361,7 @@ async function init() {
   const data = await resp.json();
   STATE.queue = data.queue;
   STATE.patches = data.patches;
+  STATE.doublets = data.doublets || {};
   rebuildFilter();
   render();
 }
@@ -368,13 +413,14 @@ def make_handler(queue: dict, patch_path: Path):
                 body = HTML_PAGE.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
                 return
 
             if parsed.path == "/api/state":
-                self._send_json({"queue": queue, "patches": patches})
+                self._send_json({"queue": queue, "patches": patches, "doublets": load_egyptian_doublets()})
                 return
 
             if parsed.path.startswith("/audio/"):
