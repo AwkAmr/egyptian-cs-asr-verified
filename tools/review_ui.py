@@ -153,32 +153,31 @@ function esc(s) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-function normWord(w) {
-  let s = w.normalize("NFKC")
+function splitTokens(s) {
+  return s.normalize("NFKC")
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
-    .trim();
-  if (STATE.doublets[s]) return STATE.doublets[s];
-  if (s.startsWith("و") && STATE.doublets[s.slice(1)]) return "و" + STATE.doublets[s.slice(1)];
-  return s;
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/([\u0600-\u06FF])([a-z0-9])/g, "$1 $2")
+    .replace(/([a-z0-9])([\u0600-\u06FF])/g, "$1 $2")
+    .split(/\s+/)
+    .filter(Boolean);
 }
 
-function splitArEn(s) {
-  return s
-    .replace(/([\u0600-\u06FF])([A-Za-z0-9])/g, "$1 $2")
-    .replace(/([A-Za-z0-9])([\u0600-\u06FF])/g, "$1 $2");
+function expandDoublet(tok) {
+  if (STATE.doublets[tok]) return STATE.doublets[tok].split(/\s+/);
+  if (tok.startsWith("و") && STATE.doublets[tok.slice(1)]) return ("و" + STATE.doublets[tok.slice(1)]).split(/\s+/);
+  return [tok];
 }
 
 function highlightDiff(orig, cand) {
-  const oToks = splitArEn(orig).split(/\s+/).map(normWord).filter(Boolean);
+  const oToks = splitTokens(orig).flatMap(expandDoublet);
   const rawWords = cand.split(/\s+/).filter(Boolean);
-  // Build flat normalized candidate tokens with back-pointer to rawWords index
   const cToks = [];
   const cWordIdx = [];
   rawWords.forEach((w, idx) => {
-    const parts = splitArEn(w).split(/\s+/).map(normWord).filter(Boolean);
+    const parts = splitTokens(w).flatMap(expandDoublet);
     if (!parts.length) { cToks.push(""); cWordIdx.push(idx); }
     else parts.forEach(p => { cToks.push(p); cWordIdx.push(idx); });
   });
