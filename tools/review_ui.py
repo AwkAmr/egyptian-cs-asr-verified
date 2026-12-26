@@ -165,11 +165,18 @@ function normWord(w) {
   return s;
 }
 
+function splitArEn(s) {
+  return s
+    .replace(/([\u0600-\u06FF])([A-Za-z0-9])/g, "$1 $2")
+    .replace(/([A-Za-z0-9])([\u0600-\u06FF])/g, "$1 $2");
+}
+
 function highlightDiff(orig, cand) {
-  const oSet = new Set(orig.split(/\s+/).map(normWord).filter(Boolean));
+  const oSet = new Set(splitArEn(orig).split(/\s+/).map(normWord).filter(Boolean));
   return cand.split(/\s+/).map(w => {
-    const nw = normWord(w);
-    return (!nw || oSet.has(nw)) ? esc(w) : `<span class="diff-ins">${esc(w)}</span>`;
+    const parts = splitArEn(w).split(/\s+/).map(normWord).filter(Boolean);
+    const allMatch = parts.length > 0 && parts.every(p => oSet.has(p));
+    return (parts.length === 0 || allMatch) ? esc(w) : `<span class="diff-ins">${esc(w)}</span>`;
   }).join(" ");
 }
 
