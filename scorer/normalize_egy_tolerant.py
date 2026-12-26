@@ -5,8 +5,8 @@ secondary metric alongside the frozen strict normalizer.
 """
 from .normalize_strict import normalize_strict
 
-# Explicit, model-agnostic table of valid Egyptian Arabic orthographic doublets
-# (after normalize_strict has unified alif/hamza, ya, and taa marbuta).
+# Explicit, model-agnostic table of human-approved Egyptian Arabic orthographic doublets
+# (applied after normalize_strict has already unified alif/hamza, ya, and taa marbuta).
 EGYPTIAN_DOUBLETS: dict[str, str] = {
     "تلت": "تلات",
     "دلوقت": "دلوقتي",
@@ -25,15 +25,15 @@ EGYPTIAN_DOUBLETS: dict[str, str] = {
     "بردو": "برضو",
     "البنادمين": "البني ادمين",
     "باعمل": "بعمل",
-    "باخد": "بخد",
-    "باجي": "بجي",
-    "عاوزه": "عايزه",
-    "عاوز": "عايز",
+    "بجي": "باجي",
     "ظلمه": "ضلمه",
-    "حاجة": "حاجه",
-    "انها": "انها",
-    "لا": "لا",
-    "لأ": "لا",
+    "جوا": "جوه",
+    "اصحابي": "صحابي",
+    "اصحاب": "صحاب",
+    "انهارده": "النهارده",
+    "كذه": "كذا",
+    "الاثنين": "الاتنين",
+    "قوي": "اوي",
 }
 
 
