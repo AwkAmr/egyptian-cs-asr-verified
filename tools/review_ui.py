@@ -63,9 +63,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   }
   .cand {
-    cursor: pointer; transition: border-color 0.15s, background 0.15s; margin-bottom: 8px;
+    margin-bottom: 8px;
   }
-  .cand:hover { border-color: var(--accent); background: #141d29; }
   .cand-hdr { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; direction: ltr; }
   .diff-ins { background: rgba(63, 185, 80, 0.22); color: #9be9a8; border-radius: 4px; padding: 0 3px; }
   textarea {
@@ -119,7 +118,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div class="label">Original Reference (Official)</div>
     <div class="rtl-box" id="orig-ref"></div>
 
-    <div class="label" style="margin-top:14px;">Blind Model Candidates (shuffled, unlabeled - click to load into editor)</div>
+    <div class="label" style="margin-top:14px;">Blind Model Candidates (shuffled, unlabeled - reference only, edit minimally below)</div>
     <div id="cand-list"></div>
 
     <div class="label" style="margin-top:14px;">Verified Transcript (Editable)</div>
@@ -262,14 +261,7 @@ function render() {
   it.candidates.forEach((c, idx) => {
     const box = document.createElement("div");
     box.className = "rtl-box cand";
-    box.innerHTML = `<div class="cand-hdr"><span>Option ${letters[idx] || idx + 1}</span><span>Click to copy into editor</span></div><div>${highlightDiff(it.original_ref, c)}</div>`;
-    box.onclick = () => {
-      verBox.value = c;
-      if (STATE.issueType === "verified_ok") {
-        setIssueType(it.reasons.includes("en_translit") ? "en_translit" : "typo");
-      }
-      verBox.focus();
-    };
+    box.innerHTML = `<div class="cand-hdr"><span>Option ${letters[idx] || idx + 1}</span></div><div>${highlightDiff(it.original_ref, c)}</div>`;
     candDiv.appendChild(box);
   });
 }
