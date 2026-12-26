@@ -25,8 +25,6 @@ variant,canonical,category
 شوفت,شفت,core
 روحت,رحت,core
 قولت,قلت,core
-عال,ع ال,core
-مستنين,مستنيين,core
 معملتش,ماعملتش,neg_ma_m
 ماكنش,ماكانش,neg_ma_m
 مكنش,ماكانش,neg_ma_m
@@ -47,10 +45,6 @@ variant,canonical,category
 مبتحسيش,مابتحسيش,neg_ma_m
 مبداتش,مابداتش,neg_ma_m
 ميتهياليش,مايتهياليش,neg_ma_m
-ميشتكيش,مايشتكيش,neg_ma_m
-منضيعش,مانضيعش,neg_ma_m
-معملش,ماعملش,neg_ma_m
-مفيهوش,مافيهوش,neg_ma_m
 باعمل,بعمل,pres_ba_b
 بجي,باجي,pres_ba_b
 باصحي,بصحي,pres_ba_b
