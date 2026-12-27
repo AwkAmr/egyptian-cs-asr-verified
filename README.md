@@ -3,6 +3,7 @@
 Human-verified, audio-checked annotation patches and a transparent three-layer evaluation suite for Egyptian Arabic-English code-switching automatic speech recognition (ASR) benchmarks:
 
 - **`Perle-Verified`** (`patches/perle_egy_verified.csv`, **Complete**): Verified reference patch for the Egyptian Arabic-English split of `Perle-ai/ASR_Code_Switch` (300 clips; 118 audited rows, 77 verified fixes).
+- **`Egyptian-Arabic-Lectures` Clean Train Index** (`patches/lectures_train_clean_index.csv`, **Training-only filter**): Quality-tiered row index for all 3,770 training clips of `ismaeeelxd/Egyptian-Arabic-Lectures` (removes 27 API-crash/`[Music]` garbage rows and flags noisy auto-transcripts, providing `strict` 3,292 clips / 27.35 h and `standard` 3,611 clips / 30.00 h tiers while leaving the official `test/` split untouched).
 - **`ArzEn-Verified`** (`patches/arzen_test_verified.csv`, **Work in Progress - currently on hold**): Verified reference patch for the `ArzEn` Speech Corpus test split (1,470 clips; audit unfinished and not yet published).
 
 > **No audio is re-hosted here.** This repository distributes lightweight UTF-8 annotation patches, guidelines, and evaluation scripts that join onto your own official download of ArzEn and Perle.
@@ -52,6 +53,14 @@ python scorer/evaluate.py \
   --patch patches/perle_egy_verified.csv
 ```
 
+### 4. Filter `Egyptian-Arabic-Lectures` training split (leaving `test/` untouched)
+
+```bash
+python tools/filter_lectures.py \
+  --index patches/lectures_train_clean_index.csv \
+  --mode strict
+```
+
 ## License
 
-Annotation patches, guidelines, and scripts are released under the [MIT License](LICENSE). Original audio and base transcripts remain under the respective licenses of `ArzEn` and `Perle-ai/ASR_Code_Switch`.
+Annotation patches, guidelines, and scripts are released under the [MIT License](LICENSE). Original audio and base transcripts remain under the respective licenses of `ArzEn`, `Perle-ai/ASR_Code_Switch`, and `ismaeeelxd/Egyptian-Arabic-Lectures`.
